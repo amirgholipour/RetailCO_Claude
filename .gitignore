@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+data/policies/*.pdf
+data/catalog.csv
+data/ragas_results.json
+data/metrics.db
+mock_sap/data/orders.json
+*.db
+.streamlit/
+venv/
+.venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
