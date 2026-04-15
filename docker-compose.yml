@@ -32,10 +32,10 @@ services:
   langfuse-server:
     image: langfuse/langfuse:2
     ports:
-      - "3000:3000"
+      - "3003:3000"
     environment:
       DATABASE_URL: postgresql://langfuse:langfuse@langfuse-db:5432/langfuse
-      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_URL: http://localhost:3003
       NEXTAUTH_SECRET: mysecretkey
       SALT: mysalt
       TELEMETRY_ENABLED: "false"

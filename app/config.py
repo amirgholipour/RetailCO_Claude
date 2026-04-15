@@ -22,10 +22,10 @@ class Config:
     # Langfuse
     LANGFUSE_PUBLIC_KEY = os.getenv("LANGFUSE_PUBLIC_KEY", "pk-lf-local")
     LANGFUSE_SECRET_KEY = os.getenv("LANGFUSE_SECRET_KEY", "sk-lf-local")
-    LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "http://localhost:3000")
+    LANGFUSE_HOST = os.getenv("LANGFUSE_HOST", "http://localhost:3003")
 
     # Mock SAP
-    SAP_API_URL = os.getenv("SAP_API_URL", "http://localhost:8000")
+    SAP_API_URL = os.getenv("SAP_API_URL", "http://localhost:8008")
     SAP_API_TOKEN = os.getenv("SAP_API_TOKEN", "retailco-secure-token-2026")
 
     # Rate Limiting

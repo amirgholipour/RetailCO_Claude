@@ -150,10 +150,10 @@ def ingest_data():
 
 def start_mock_sap():
     """Start the mock SAP API server in the background."""
-    print_step(6, "Starting Mock SAP API (port 8000)")
+    print_step(6, "Starting Mock SAP API (port 8008)")
     try:
         process = subprocess.Popen(
-            [sys.executable, "-m", "uvicorn", "mock_sap.main:app", "--port", "8000"],
+            [sys.executable, "-m", "uvicorn", "mock_sap.main:app", "--port", "8008"],
             cwd=str(ROOT),
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -167,20 +167,20 @@ def start_mock_sap():
 
 def launch_streamlit():
     """Launch the Streamlit application."""
-    print_step(7, "Launching Streamlit app (port 8501)")
+    print_step(7, "Launching Streamlit app (port 8505)")
     print()
     print("=" * 60)
     print("  RetailCo AI Support Agent is starting!")
     print()
-    print("  App:      http://localhost:8501")
-    print("  Langfuse: http://localhost:3000")
-    print("  SAP API:  http://localhost:8000/docs")
+    print("  App:      http://localhost:8505")
+    print("  Langfuse: http://localhost:3003")
+    print("  SAP API:  http://localhost:8008/docs")
     print("=" * 60)
     print()
 
     try:
         subprocess.run(
-            [sys.executable, "-m", "streamlit", "run", "app/main.py", "--server.port", "8501"],
+            [sys.executable, "-m", "streamlit", "run", "app/main.py", "--server.port", "8505"],
             cwd=str(ROOT),
             check=True,
         )

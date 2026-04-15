@@ -14,10 +14,10 @@ ingest:
 	python -m app.ingestion.ingest_catalog
 
 sap:
-	uvicorn mock_sap.main:app --host 0.0.0.0 --port 8000 &
+	uvicorn mock_sap.main:app --host 0.0.0.0 --port 8008 &
 
 app:
-	streamlit run app/main.py --server.port 8501
+	streamlit run app/main.py --server.port 8505
 
 run: infra generate ingest sap app
 
