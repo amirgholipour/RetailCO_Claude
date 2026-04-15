@@ -46,16 +46,16 @@ def order_status(order_id: str) -> str:
 
         if data.get("status"):
             parts.append(f"  Status: {data['status']}")
-        if data.get("created_at"):
-            parts.append(f"  Order Date: {data['created_at']}")
-        if data.get("estimated_delivery"):
-            parts.append(f"  Estimated Delivery: {data['estimated_delivery']}")
-        if data.get("tracking_number"):
-            parts.append(f"  Tracking Number: {data['tracking_number']}")
-        if data.get("carrier"):
-            parts.append(f"  Carrier: {data['carrier']}")
-        if data.get("shipping_address"):
-            parts.append(f"  Shipping Address: {data['shipping_address']}")
+        if data.get("order_date"):
+            parts.append(f"  Order Date: {data['order_date']}")
+        if data.get("delivery"):
+            parts.append(f"  Estimated Delivery: {data['delivery']}")
+        if data.get("tracking_ref"):
+            parts.append(f"  Tracking Reference: {data['tracking_ref']}")
+        if data.get("shipping_method"):
+            parts.append(f"  Shipping Method: {data['shipping_method']}")
+        if data.get("customer_id"):
+            parts.append(f"  Customer ID: {data['customer_id']}")
 
         # Order items
         items = data.get("items", [])
@@ -67,8 +67,8 @@ def order_status(order_id: str) -> str:
                 price = item.get("price", "N/A")
                 parts.append(f"    - {name} (x{qty}) - ${price}")
 
-        if data.get("total"):
-            parts.append(f"\n  **Total: ${data['total']}**")
+        if data.get("total_aud") is not None:
+            parts.append(f"\n  **Total: ${data['total_aud']} AUD**")
 
         parts.append(f"\n  [Source: SAP API]")
 

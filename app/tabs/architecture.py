@@ -33,9 +33,19 @@ flowchart TB
     Router --> OrderAgent[Order Agent]
     Router --> GeneralAgent[General Agent]
 
-    PolicyAgent --> QdrantPolicies[(Qdrant\nPolicies)]
-    ProductAgent --> QdrantProducts[(Qdrant\nProducts)]
-    OrderAgent --> SAPAPI[SAP API]
+    subgraph MCP[MCP Servers - stdio transport]
+        PolicyMCP[Policy MCP Server]
+        ProductMCP[Product MCP Server]
+        OrderMCP[Order MCP Server]
+    end
+
+    PolicyAgent -- MCPServerAdapter --> PolicyMCP
+    ProductAgent -- MCPServerAdapter --> ProductMCP
+    OrderAgent -- MCPServerAdapter --> OrderMCP
+
+    PolicyMCP --> QdrantPolicies[(Qdrant\nPolicies)]
+    ProductMCP --> QdrantProducts[(Qdrant\nProducts)]
+    OrderMCP --> SAPAPI[SAP API]
     GeneralAgent --> LLM[Gemini LLM]
 
     QdrantPolicies --> OutputGuard
@@ -64,6 +74,7 @@ sequenceDiagram
     participant IG as Input Guardrails
     participant R as Router Agent
     participant S as Specialist Agent
+    participant MCP as MCP Server (stdio)
     participant H as HyDE Generator
     participant DB as Qdrant / SAP API
     participant OG as Output Guardrails
@@ -77,9 +88,11 @@ sequenceDiagram
 
     loop ReAct Loop
         S->>S: Reason about next action
-        S->>H: Generate hypothetical document
+        S->>MCP: Call tool via MCP protocol
+        MCP->>H: Generate hypothetical document
         H->>DB: Dense + Sparse search
-        DB-->>S: Retrieved context
+        DB-->>MCP: Retrieved context
+        MCP-->>S: Tool result
         S->>S: Evaluate if answer is sufficient
     end
 

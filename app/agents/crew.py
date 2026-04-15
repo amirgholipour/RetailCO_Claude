@@ -1,7 +1,10 @@
-"""RetailCo Enterprise AI Agent — CrewAI Flow orchestration."""
+"""RetailCo Enterprise AI Agent — CrewAI Flow orchestration with MCP servers."""
 import re
 import json
+import sys
 import time
+from pathlib import Path
+
 from crewai import Agent, Task, Crew
 from crewai.flow.flow import Flow, start, listen, router
 
@@ -14,10 +17,6 @@ from app.guardrails.rate_limiter import check_rate_limit
 from app.cache.semantic_cache import check_semantic_cache, store_semantic_cache
 from app.monitoring.langfuse_client import create_trace, log_span, finalize_trace
 from app.monitoring.metrics_store import log_request
-from app.tools.policy_search import policy_search
-from app.tools.product_search import product_search
-from app.tools.product_filter import product_filter
-from app.tools.order_status import order_status
 
 SOURCE_PATTERN = re.compile(r"\[Source:\s*([^\]]+)\]")
 
@@ -35,6 +34,93 @@ Customer query: {query}
 Respond with JSON: {{"intent": "<category>"}}"""
 
 
+# ---------------------------------------------------------------------------
+# MCP Server tool loading
+# ---------------------------------------------------------------------------
+# The project root is needed to locate MCP server scripts
+_PROJECT_ROOT = str(Path(__file__).resolve().parent.parent.parent)
+
+
+def _load_mcp_tools(server_module: str) -> list:
+    """Load tools from an MCP server using CrewAI's MCPServerAdapter.
+
+    Falls back to legacy @tool imports if MCP loading fails (e.g. missing deps).
+
+    Args:
+        server_module: Dotted module path (e.g. 'app.mcp_servers.policy_server')
+
+    Returns:
+        List of CrewAI-compatible tool objects.
+    """
+    try:
+        from crewai_tools import MCPServerAdapter
+        from mcp import StdioServerParameters
+
+        server_params = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", server_module],
+            cwd=_PROJECT_ROOT,
+        )
+        adapter = MCPServerAdapter(server_params=server_params)
+        tools = adapter.tools
+        if tools:
+            return tools
+    except Exception:
+        pass
+
+    # Fallback: import the legacy @tool functions directly
+    return _load_legacy_tools(server_module)
+
+
+def _load_legacy_tools(server_module: str) -> list:
+    """Fallback: import legacy @tool decorated functions."""
+    tools = []
+    try:
+        if "policy" in server_module:
+            from app.tools.policy_search import policy_search
+            tools.append(policy_search)
+        elif "product" in server_module:
+            from app.tools.product_search import product_search
+            from app.tools.product_filter import product_filter
+            tools.extend([product_search, product_filter])
+        elif "order" in server_module:
+            from app.tools.order_status import order_status
+            tools.append(order_status)
+    except Exception:
+        pass
+    return tools
+
+
+# Cache loaded tools at module level to avoid re-spawning MCP servers per request
+_policy_tools = None
+_product_tools = None
+_order_tools = None
+
+
+def _get_policy_tools() -> list:
+    global _policy_tools
+    if _policy_tools is None:
+        _policy_tools = _load_mcp_tools("app.mcp_servers.policy_server")
+    return _policy_tools
+
+
+def _get_product_tools() -> list:
+    global _product_tools
+    if _product_tools is None:
+        _product_tools = _load_mcp_tools("app.mcp_servers.product_server")
+    return _product_tools
+
+
+def _get_order_tools() -> list:
+    global _order_tools
+    if _order_tools is None:
+        _order_tools = _load_mcp_tools("app.mcp_servers.order_server")
+    return _order_tools
+
+
+# ---------------------------------------------------------------------------
+# CrewAI Flow
+# ---------------------------------------------------------------------------
 class RetailCoFlow(Flow):
     """Main orchestration flow for RetailCo customer service agent."""
 
@@ -141,7 +227,7 @@ class RetailCoFlow(Flow):
 
     @listen("policy")
     def handle_policy(self):
-        """Handle policy-related queries with a dedicated policy agent."""
+        """Handle policy-related queries with a dedicated policy agent via MCP."""
         query = self.state.get("masked_query", self.state.get("query", ""))
         trace = self.state.get("trace")
 
@@ -153,14 +239,14 @@ class RetailCoFlow(Flow):
                 "official policy documents including return policies, shipping policies, warranty "
                 "terms, loyalty programs, and more. Always cite your sources."
             ),
-            tools=[policy_search],
+            tools=_get_policy_tools(),
             llm=f"gemini/{Config.PRIMARY_MODEL}",
             verbose=False,
         )
 
         task = Task(
             description=(
-                f"Answer this customer's policy question accurately using the PolicySearchTool. "
+                f"Answer this customer's policy question accurately using the policy search tool. "
                 f"Include [Source: filename, Page X] references.\n\n"
                 f"Customer question: {query}"
             ),
@@ -180,7 +266,7 @@ class RetailCoFlow(Flow):
 
     @listen("product")
     def handle_product(self):
-        """Handle product-related queries with a dedicated product agent."""
+        """Handle product-related queries with a dedicated product agent via MCP."""
         query = self.state.get("masked_query", self.state.get("query", ""))
         trace = self.state.get("trace")
 
@@ -192,15 +278,15 @@ class RetailCoFlow(Flow):
                 "filter by category/price/stock, and provide detailed product information. "
                 "Always include product IDs and source references."
             ),
-            tools=[product_search, product_filter],
+            tools=_get_product_tools(),
             llm=f"gemini/{Config.PRIMARY_MODEL}",
             verbose=False,
         )
 
         task = Task(
             description=(
-                f"Help the customer with their product query using ProductSearchTool and/or "
-                f"ProductFilterTool. Include [Source: Product Catalog, ID X] references.\n\n"
+                f"Help the customer with their product query using the product search and filter tools. "
+                f"Include [Source: Product Catalog, ID X] references.\n\n"
                 f"Customer question: {query}"
             ),
             expected_output="Detailed product information with source references from the RetailCo catalog.",
@@ -219,7 +305,7 @@ class RetailCoFlow(Flow):
 
     @listen("order")
     def handle_order(self):
-        """Handle order-related queries with a dedicated order agent."""
+        """Handle order-related queries with a dedicated order agent via MCP."""
         query = self.state.get("masked_query", self.state.get("query", ""))
         trace = self.state.get("trace")
 
@@ -231,14 +317,14 @@ class RetailCoFlow(Flow):
                 "You can look up any order by its ID and provide real-time status updates. "
                 "Always include [Source: SAP API] references."
             ),
-            tools=[order_status],
+            tools=_get_order_tools(),
             llm=f"gemini/{Config.PRIMARY_MODEL}",
             verbose=False,
         )
 
         task = Task(
             description=(
-                f"Help the customer with their order query using OrderStatusTool. "
+                f"Help the customer with their order query using the order status tool. "
                 f"Include [Source: SAP API] references.\n\n"
                 f"Customer question: {query}"
             ),

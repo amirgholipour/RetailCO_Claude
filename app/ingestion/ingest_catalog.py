@@ -79,6 +79,10 @@ def ingest_catalog(csv_path: str = None):
                     val = val.item()
                 payload[col] = val
 
+        # Map price_aud → price for tool compatibility
+        if "price_aud" in payload and "price" not in payload:
+            payload["price"] = payload["price_aud"]
+
         points.append(PointStruct(
             id=str(uuid.uuid4()),
             vector=embedding,

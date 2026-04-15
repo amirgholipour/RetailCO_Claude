@@ -4,19 +4,24 @@ import streamlit as st
 
 COMPONENTS = [
     {
-        "name": "CrewAI Flows",
-        "role": "Multi-agent orchestration with event-driven routing",
+        "name": "CrewAI Flows + MCP Servers",
+        "role": "Multi-agent orchestration with event-driven routing and interoperable tools",
         "why": (
             "CrewAI Flows provide a structured, event-driven framework for orchestrating multiple "
             "specialist agents with a shared state machine. The router pattern lets us classify intent "
-            "once and dispatch to the right agent without complex conditional logic. Built-in support "
-            "for sequential and parallel task execution simplifies the ReAct reasoning loop."
+            "once and dispatch to the right agent without complex conditional logic. "
+            "Tools are exposed as MCP (Model Context Protocol) servers — each tool domain (policy, "
+            "product, order) runs as an independent MCP server that CrewAI agents discover and invoke "
+            "via MCPServerAdapter. This decouples tool implementation from agent logic, enables "
+            "tool reuse across frameworks, and follows the emerging industry standard for AI tool "
+            "interoperability."
         ),
-        "alternatives": "LangGraph, AutoGen, custom state machine, Haystack pipelines",
+        "alternatives": "LangGraph, AutoGen, custom state machine, Haystack pipelines, inline @tool decorators",
         "tradeoffs": (
-            "CrewAI adds framework overhead and a learning curve. However, the declarative flow "
-            "definition and built-in agent abstractions significantly reduce boilerplate compared "
-            "to a hand-rolled solution."
+            "MCP adds a subprocess per tool domain and the MCP handshake protocol. However, it "
+            "provides framework-agnostic tool portability — the same MCP servers work with Claude "
+            "Desktop, LangChain, or any MCP client. CrewAI's MCPServerAdapter handles the protocol "
+            "transparently."
         ),
     },
     {
